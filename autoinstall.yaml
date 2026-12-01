@@ -148,8 +148,18 @@ autoinstall:
     # Remove php8.3 and related packages (installed as composer dependency); MageBox manages PHP
     - curtin in-target --target=/target -- bash -c 'pkgs=$(dpkg-query -W -f="${binary:Package}\n" 2>/dev/null | grep -E "^(php8\.3|libapache2-mod-php8\.3)" || true); if [ -n "$pkgs" ]; then apt-get purge -y $pkgs; fi; apt-get autoremove -y'
 
-    # Install MageBox via Homebrew
-    - curtin in-target --target=/target -- su - "$(cat /target/etc/primary-user)" -c '
+    # Install MageBox via Homebrew.
+    # Homebrew 7 builds formulae in a Landlock sandbox when the kernel supports it. The sandbox
+    # opens a pseudo-terminal, but curtin bind-mounts /dev without /dev/pts, so brew fails
+    # with "can't get Master/Slave device". Mount devpts for this command only.
+    # The second quoted string is the user script, passed to the wrapper as $0.
+    - curtin in-target --target=/target -- bash -c '
+      set -uo pipefail;
+      mounted=0;
+      if ! mountpoint -q /dev/pts; then mount -t devpts -o gid=5,mode=620,ptmxmode=666 devpts /dev/pts && mounted=1; fi;
+      su - "$(cat /etc/primary-user)" -c "$0"; rc=$?;
+      if [ "$mounted" = 1 ]; then umount /dev/pts; fi;
+      exit $rc' '
       set -euo pipefail &&
       eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)" &&
       brew install qoliber/magebox/magebox &&
