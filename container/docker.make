@@ -21,10 +21,10 @@ $(DOCKER_CONFIG): | $(DOCKER)
 
 docker: | $(DOCKER_CONFIG)
 
-$(DOCKER_COMPOSE): | $(DOCKER) $(CURL) $(JQ)
-	sudo $(CURL) -L $(shell $(CURL) -L https://api.github.com/repos/docker/compose/releases/latest \
-			| jq '.assets[] | select(.name == "docker-compose-linux-x86_64").browser_download_url' \
-			| sed 's/"//g') \
+# Use the release redirect, not api.github.com: the API rate-limits anonymous
+# requests per IP address, which fails on shared CI runners.
+$(DOCKER_COMPOSE): | $(DOCKER) $(CURL)
+	sudo $(CURL) -fL https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64 \
 		--output $(DOCKER_COMPOSE)
 	sudo chmod +x $(DOCKER_COMPOSE)
 
